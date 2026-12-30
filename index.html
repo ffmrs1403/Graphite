@@ -289,12 +289,13 @@ async function readFile(f){
   return fromPasted(s)}
 
 /* ---------- moteur neuronal ---------- */
-const worker=src=>new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})),{type:'module'});
+const worker=src=>new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
 const fetcherSrc=`const CDN=${JSON.stringify(CDN)};const imp=async p=>{let e;for(let k=0;k<4;k++)try{return(await import(CDN[k%2]+p+(k>1?'?r='+k:''))).default}catch(x){e=x;await new Promise(r=>setTimeout(r,800))}throw e};
 onmessage=async({data:{name,parts,size}})=>{try{const out=new Uint8Array(size);let o=0;for(const p of parts){const b=atob(await imp(p));for(let i=0;i<b.length;i++)out[o+i]=b.charCodeAt(i);o+=b.length;postMessage({n:b.length})}if(o!==size)throw Error('taille inattendue');postMessage({done:name,buf:out.buffer},[out.buffer])}catch(e){postMessage({error:String(e&&e.message||e)})}}`;
 const synthSrc=`const CDN=${JSON.stringify(CDN)};const imp=async p=>{let e;for(const c of CDN)try{return await import(c+p)}catch(x){e=x}throw e};let tts;
-onmessage=async({data:d})=>{try{if(d.files){const[rt,api]=await Promise.all([imp('${R}runtime.js'),imp('${R}api.js')]);const M=await rt.default({print(){},printErr(){}});M.FS.mkdirTree('/m');for(const n in d.files){M.FS.writeFile('/m/'+n,new Uint8Array(d.files[n]));d.files[n]=null}
-const m=n=>'/m/'+n;tts=api.createOfflineTts(M,{offlineTtsModelConfig:{numThreads:1,debug:0,provider:'cpu',offlineTtsSupertonicModelConfig:{durationPredictor:m('duration_predictor.onnx'),textEncoder:m('text_encoder.onnx'),vectorEstimator:m('vector_estimator.onnx'),vocoder:m('vocoder.onnx'),ttsJson:m('tts.json'),unicodeIndexer:m('unicode_indexer.bin'),voiceStyle:m('voice.bin')}},ruleFsts:'',ruleFars:'',maxNumSentences:1});for(const n in d.files)try{M.FS.unlink(m(n))}catch{}postMessage({ready:1});return}
+onmessage=async({data:d})=>{try{if(d.names){const[rt,api]=await Promise.all([imp('${R}runtime.js'),imp('${R}api.js')]);const M=await rt.default({print(){},printErr(){}});M.FS.mkdirTree('/m');const db=d.local?await new Promise((ok,no)=>{const q=indexedDB.open('graphite',1);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}):null;
+for(const n of d.names){let b=db?await new Promise((ok,no)=>{const q=db.transaction('k').objectStore('k').get('v:'+n);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}):d.files[n];if(!b)throw Error('fichier manquant : '+n);M.FS.writeFile('/m/'+n,new Uint8Array(b));b=null;if(d.files)d.files[n]=null}
+const m=n=>'/m/'+n;tts=api.createOfflineTts(M,{offlineTtsModelConfig:{numThreads:1,debug:0,provider:'cpu',offlineTtsSupertonicModelConfig:{durationPredictor:m('duration_predictor.onnx'),textEncoder:m('text_encoder.onnx'),vectorEstimator:m('vector_estimator.onnx'),vocoder:m('vocoder.onnx'),ttsJson:m('tts.json'),unicodeIndexer:m('unicode_indexer.bin'),voiceStyle:m('voice.bin')}},ruleFsts:'',ruleFars:'',maxNumSentences:1});for(const n of d.names)try{M.FS.unlink(m(n))}catch{}postMessage({ready:1});return}
 const t0=performance.now(),a=tts.generateWithConfig(d.text,{sid:d.sid,speed:1,numSteps:d.steps,extra:{lang:'fr'}}),s=a.samples,sr=a.sampleRate;if(!s||!s.length)throw Error('vide');
 let i0=0,i1=s.length-1;while(i0<i1&&Math.abs(s[i0])<.004)i0++;while(i1>i0&&Math.abs(s[i1])<.004)i1--;i0=Math.max(0,i0-sr*.03|0);i1=Math.min(s.length,i1+sr*.08|0);
 const n=i1-i0,pad=d.gap*sr|0,w=new DataView(new ArrayBuffer(44+(n+pad)*2)),S=(o,t)=>{for(let i=0;i<4;i++)w.setUint8(o+i,t.charCodeAt(i))};S(0,'RIFF');w.setUint32(4,36+(n+pad)*2,true);S(8,'WAVE');S(12,'fmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,sr,true);w.setUint32(28,sr*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);S(36,'data');w.setUint32(40,(n+pad)*2,true);
@@ -304,23 +305,28 @@ let engines=[],loading=null,installed=false,speedK=0; // speedK : secondes de ca
 const names=Object.keys(FILES),total=Object.values(SIZES).reduce((a,b)=>a+b);
 async function install(){
   let done=0;const show=()=>{$('bar').value=done/total*.92;$('dlt').textContent=`Téléchargement : ${Math.round(done/total*100)} %`;status(`Voix : ${Math.round(done/total*100)} %`)};
-  const todo=[];for(const n of names){const b=await get('v:'+n);if(b)done+=SIZES[n];else todo.push(n)}show();
+  const todo=[];for(const n of names){const b=mem.has('v:'+n)||await tx('readonly',s=>s.getKey('v:'+n));if(b)done+=SIZES[n];else todo.push(n)}show();
   todo.sort((a,b)=>SIZES[b]-SIZES[a]);
   await Promise.all([0,1,2].map(async()=>{while(todo.length){const n=todo.shift();await new Promise((ok,no)=>{const w=worker(fetcherSrc),end=f=>{w.terminate();f()};w.onerror=e=>end(()=>no(Error(e.message||'téléchargement interrompu')));w.onmessage=async({data:d})=>{if(d.n){done+=d.n;show()}else if(d.error)end(()=>no(Error(d.error)));else{await put('v:'+n,d.buf);end(ok)}};w.postMessage({name:n,parts:FILES[n],size:SIZES[n]})})}}));
   navigator.storage?.persist?.().catch(()=>{});
 }
 async function startEngine(){
-  const files={};for(const n of names)files[n]=await get('v:'+n);
+  const local=!names.some(n=>mem.has('v:'+n)),files=local?null:Object.fromEntries(names.map(n=>[n,mem.get('v:'+n)||null]));
+  if(files)for(const n of names)files[n]??=await get('v:'+n);
   const w=worker(synthSrc),e={w,job:null};
-  await new Promise((ok,no)=>{w.onerror=x=>{w.terminate();no(Error(x.message||'moteur arrêté'))};w.onmessage=({data:d})=>d.ready?ok():(w.terminate(),no(Error(d.error)));w.postMessage({files},mem.size?[]:names.map(n=>files[n]))});
-  w.onmessage=({data:d})=>onWav(e,d);w.onerror=()=>{engines=engines.filter(x=>x!==e);if(e.job)jobs.delete(e.job.key);pump()};
+  await new Promise((ok,no)=>{w.onerror=x=>{w.terminate();no(Error(x.message||'moteur arrêté'))};w.onmessage=({data:d})=>d.ready?ok():(w.terminate(),no(Error(d.error)));w.postMessage({names,files,local})});
+  w.onmessage=({data:d})=>onWav(e,d);w.onerror=x=>lost(e,x.message);
   engines.push(e);return e}
+let crashes=0;
+function lost(e,why){ // un moteur s'est arrêté : on repart, ou on le dit
+  e.w.terminate();engines=engines.filter(x=>x!==e);if(e.job)jobs.delete(e.job.key);console.error('moteur',why);
+  if(engines.length)return pump();
+  if(++crashes>2){stop();toast('Le moteur de la voix s’arrête sur cet appareil ('+(why||'mémoire insuffisante')+'). Ferme d’autres applis, ou essaie la voix du téléphone.',15000);return}
+  ensureVoice().then(()=>{pump();if(playing)step()},()=>stop())}
 function ensureVoice(){
   if(engines.length)return Promise.resolve();
   return loading??=(async()=>{$('bInst').hidden=true;$('dl').hidden=false;
     try{await install();$('dlt').textContent='Préparation de la voix…';status('Préparation de la voix…');$('bar').value=.95;await startEngine();installed=true;$('install').hidden=true;status('');
-      // un second moteur, en parallèle, si l'appareil le permet
-      if((navigator.deviceMemory||4)>=6&&(navigator.hardwareConcurrency||2)>=6)startEngine().then(pump,()=>{});
     }catch(e){$('bInst').hidden=false;$('bInst').textContent='Réessayer';$('dl').hidden=true;status('');toast('La voix n’a pas pu être chargée ('+e.message+'). Ce qui est déjà téléchargé est conservé.',9000);throw e}
     finally{loading=null}})()}
 
@@ -345,7 +351,7 @@ function mark(scroll=true){
   const left=units.slice(cur).reduce((a,x)=>a+x.t.length,0)/15/S.rate/60;$('where').textContent=units.length?(left<1?'moins d’une minute':left<60?`${Math.round(left)} min restantes`:`${left/60|0} h ${String(Math.round(left%60)).padStart(2,'0')} restantes`):'';
   if(scroll&&follow&&lit){const r=lit.getBoundingClientRect(),q=$('page').getBoundingClientRect();if(r.top<q.top+40||r.bottom>q.bottom-q.height*.3){auto=Date.now();$('page').scrollBy({top:r.top-q.top-q.height*.25,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
   if('mediaSession'in navigator&&doc)try{navigator.mediaSession.metadata=new MediaMetadata({title:doc.title,artist:'Graphite, voix '+voiceName()})}catch{}}
-let auto=0;for(const ev of['wheel','touchmove'])$('page').addEventListener(ev,()=>{if(playing){follow=false;$('back').hidden=false}},{passive:true});
+let second=false,fails=0;let auto=0;for(const ev of['wheel','touchmove'])$('page').addEventListener(ev,()=>{if(playing){follow=false;$('back').hidden=false}},{passive:true});
 $('back').onclick=()=>{follow=true;$('back').hidden=true;mark()};
 
 /* ---------- préparation d'avance ---------- */
@@ -360,7 +366,9 @@ function pump(){
     e.job={key:key(i),i,steps:steps()};jobs.set(e.job.key,1);e.w.postMessage({id:e.job.key,text:units[i].t,sid:S.sid,steps:e.job.steps,gap:units[i].gap,u:run})}}
 function onWav(e,d){
   const j=e.job;e.job=null;jobs.delete(d.id);
-  if(j&&d.id===key(j.i)){if(d.error)bad.add(d.id);else{cache.set(d.id,{url:URL.createObjectURL(new Blob([d.wav],{type:'audio/wav'})),dur:d.dur});const k=d.ms/1000/d.dur/(j.steps+1);speedK=speedK?speedK*.7+k*.3:k}}
+  if(j&&d.id===key(j.i)){if(d.error){bad.add(d.id);console.error(d.error);if(++fails>=3){fails=0;e.job=j;return lost(e,d.error)}}else{fails=0;cache.set(d.id,{url:URL.createObjectURL(new Blob([d.wav],{type:'audio/wav'})),dur:d.dur});const k=d.ms/1000/d.dur/(j.steps+1);speedK=speedK?speedK*.7+k*.3:k;
+    // un second moteur seulement si un seul ne suit pas et si l'appareil le permet
+    if(!second&&speedK*6*S.rate>.75&&(navigator.deviceMemory||4)>=8&&(navigator.hardwareConcurrency||2)>=6){second=true;startEngine().then(pump,()=>{})}}}
   for(const[k,c]of cache){const[s,i]=k.split(':');if(+s!==S.sid||+i<cur-6||+i>cur+400){URL.revokeObjectURL(c.url);cache.delete(k)}}
   pump();if(waiting)step()}
 
@@ -384,10 +392,14 @@ function step(){
   if(!playing||S.phone)return;const k=key(cur);while(bad.has(key(cur))&&cur<units.length-1)cur++;
   if(k!==key(cur)){pump();return step()}
   const c=cache.get(k),l=lead();
-  if(!c||stalled&&l.s<6&&l.i<units.length&&l.i-cur<4){if(bad.has(k))return stop();waiting=true;ui();pump();return}
+  if(!c||stalled&&l.s<6&&l.i<units.length&&l.i-cur<4){if(bad.has(k)){stop();toast('Cette phrase n’a pas pu être lue. Touche la suivante.');return}waiting=true;ui();pump();return}
   waiting=false;stalled=false;au.dataset.k=k;au.src=c.url;au.playbackRate=au.defaultPlaybackRate=S.rate;au.preservesPitch=true;au.play().catch(e=>{if(e.name==='NotAllowedError'){pause();toast('Appuie sur lecture pour lancer le son.')}});mark();savePos();ui();pump()}
 au.onended=()=>{if(!playing||!au.dataset.k)return;advance()};
 au.onerror=()=>{if(playing&&au.dataset.k){cache.delete(au.dataset.k);waiting=true;pump();step()}};
+let seen=0,seenK='',still=0;
+setInterval(()=>{if(!playing||S.phone||waiting||!au.dataset.k){still=0;return}
+  if(au.currentTime!==seen||au.dataset.k!==seenK){seen=au.currentTime;seenK=au.dataset.k;still=0;return}
+  if(++still===3)au.play().catch(()=>{});if(still===6){still=0;pause();toast('Le navigateur bloque le son. Appuie encore une fois sur lecture.')}},1000);
 function advance(){if(sleepAt&&Date.now()>sleepAt){setSleep(0);cur=Math.min(cur+1,units.length-1);mark();return pause()}
   if(cur>=units.length-1){pause();cur=0;au.dataset.k='';mark(false);savePos();status('Lecture terminée');return}
   cur++;if(S.phone)return sayPhone();if(!cache.has(key(cur)))stalled=true;step()}
@@ -424,7 +436,7 @@ function voicesUi(){const mk=(t,on,f)=>{const b=document.createElement('button')
   const set=(sid,phone)=>{const w=playing;stop();S.sid=sid;S.phone=phone;saveS();voicesUi();mark(false);if(phone||engines.length){play()}else if(w||installed)play();pump()};
   $('vf').replaceChildren(...VOICES.slice(0,5).map((n,i)=>mk(n,!S.phone&&S.sid===i,()=>set(i,false))));$('vm').replaceChildren(...VOICES.slice(5).map((n,i)=>mk(n,!S.phone&&S.sid===i+5,()=>set(i+5,false))));
   $('vs').replaceChildren(mk('Voix du téléphone',S.phone,()=>set(S.sid,true)));$('bVoice').textContent=S.phone?'Téléphone':VOICES[S.sid]}
-$('bInst').onclick=()=>{S.phone=false;voicesUi();ensureVoice().then(()=>{$('dVoice').close();toast('La voix est prête. Appuie sur lecture.');pump()},()=>{})};
+$('bInst').onclick=()=>{S.phone=false;voicesUi();au.src=SIL;au.play().catch(()=>{});ensureVoice().then(()=>{$('dVoice').close();$('err').hidden=true;play()},()=>{})};
 $('bVoice').onclick=()=>$('dVoice').showModal();$('bSet').onclick=()=>$('dSet').showModal();
 $('bNew').onclick=()=>{$('dNew').showModal();$('paste').focus()};
 $('bRead').onclick=async()=>{const t=$('paste').value;if(!t.trim())return $('paste').focus();const b=/^#{1,4} |\*\*\S/m.test(t)?fromMd(t):fromPasted(t);try{await addDoc((b[0]?.t||'Texte').slice(0,60),b);$('paste').value='';$('dNew').close();play()}catch(e){toast(e.message)}};
