@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Graphite, lecture à voix haute</title>
+<meta name="claude:search" content="Liseuse française à voix haute. On colle un texte ou on importe un PDF, Word, EPUB ou une page web, puis une voix neuronale le lit sur l'appareil. La phrase lue est surlignée en gris et un crayon à papier qui raccourcit sert de barre de progression. Synthèse vocale, text to speech, TTS, lecteur de documents.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e5432d'/%3E%3Cpath d='M7 25l3-9 6 6z' fill='%23222'/%3E%3Cpath d='M10 16L20 6l6 6-10 10z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Literata:opsz,wght@7..72,400;7..72,650&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191a1c);--ink:light-dark(#1b1c1f,#ececee);--soft:light-dark(#5d6067,#a6a9b1);--line:light-dark(#dcdde0,#37393e);--field:light-dark(#f1f1f3,#25272b);--gray:light-dark(#d2d4d8,#585c64);--red:light-dark(#d93620,#ff6a52);--barrel:#e5432d;--ui:"Instrument Sans",system-ui,sans-serif;--fs:20px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 var(--ui);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;background:var(--field);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.s:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.main{background:var(--ink);color:var(--bg)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:8px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:max(10px,env(safe-area-inset-top,0px))}
+header h1{font:700 19px/1.2 var(--ui);margin:0 auto 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bNew{flex:none;white-space:nowrap}
+.ic{width:44px;padding:0;display:grid;place-items:center;flex:none;background:none}
+</style>
+<header>
+  <h1 id="title">Graphite</h1>
+  <button id="bNew" class="main">Nouveau texte</button>
+  <button id="bLib" class="ic" aria-label="Mes textes"><svg class="i" viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M15 4.5l4.5 15"/></svg></button>
+  <button id="bSet" class="ic" aria-label="Réglages"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+</header>
+
+<style>
+#page{overflow-y:auto;overscroll-behavior:contain;padding:8px max(20px,env(safe-area-inset-right,0px)) 45vh max(20px,env(safe-area-inset-left,0px));position:relative}
+#text{max-width:34em;margin:0 auto;font:400 var(--fs)/1.65 Literata,Georgia,serif;overflow-wrap:break-word}
+#text p{margin:0 0 .9em}#text h2{font-size:1.3em;line-height:1.25;font-weight:650;margin:1.3em 0 .6em}#text h2:first-child{margin-top:.3em}
+.s{cursor:pointer;border-radius:4px;padding:.12em .1em;-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-tap-highlight-color:transparent;transition:background-color .15s}
+.s.on{background:var(--gray)}
+#back{position:absolute;left:50%;transform:translate(-50%,-60px);z-index:2;box-shadow:0 3px 14px #0004}
+.dock{position:relative}
+</style>
+<main id="page"><div id="text"></div></main>
+
+<style>
+footer{border-top:1px solid var(--line);background:var(--bg);padding:12px max(16px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.in{max-width:680px;margin:auto}
+.pen{position:relative;height:34px}
+.pen input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pen:focus-within{outline:3px solid var(--red);outline-offset:3px;border-radius:6px}
+.trace{position:absolute;left:0;top:21px;height:3px;border-radius:3px;background:var(--soft);width:calc(var(--p)*(100% - 64px) + 3px)}
+.pencil{position:absolute;top:8px;height:18px;right:0;left:calc(var(--p)*(100% - 64px));display:flex;transform-origin:0 80%;filter:drop-shadow(0 2px 1px #0003);transition:left .3s}
+.pencil svg{height:18px;width:30px;flex:none;display:block;margin-right:-1px}
+.pencil b{flex:1;background:linear-gradient(#f26a52 0 30%,var(--barrel) 30% 70%,#b22c1a 70%)}
+.pencil i{width:9px;background:linear-gradient(90deg,#c9ccd2 0 30%,#8f939b 30% 40%,#d9dbe0 40% 70%,#8f939b 70% 80%,#c9ccd2 80%)}
+.pencil u{width:12px;border-radius:0 5px 5px 0;background:linear-gradient(#f7b7b0,#e08c85)}
+.busy .pencil{animation:w .5s infinite alternate ease-in-out}@keyframes w{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}
+.info{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;min-height:21px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);gap:10px;align-items:center;margin-top:6px}
+.ctl .ic{width:52px;height:52px}#play{width:68px;height:68px;border-radius:50%;background:var(--ink);color:var(--bg)}#play svg{width:30px;height:30px;fill:currentColor;stroke:none}
+#bRate{justify-self:start}#bVoice{justify-self:end;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<footer class="dock" id="dock">
+  <button id="back" class="main" hidden>Revenir à la lecture</button>
+  <div class="in">
+    <div class="pen" id="pen" style="--p:0">
+      <div class="trace"></div>
+      <div class="pencil"><svg viewBox="0 0 30 18" preserveAspectRatio="none"><path d="M0 13L31 0v18z" fill="#e9c48f"/><path d="M0 13L31 12v6z" fill="#cfa367"/><path d="M0 13L10 8.8v6.4z" fill="#26272b"/></svg><b></b><i></i><u></u></div>
+      <input type="range" id="seek" min="0" max="1" value="0" aria-label="Position dans le texte">
+    </div>
+    <div class="info"><span id="where"></span><span id="state" role="status"></span></div>
+    <div class="ctl">
+      <button id="bRate" aria-label="Vitesse de lecture">1×</button>
+      <button class="ic" id="prev" aria-label="Phrase précédente"><svg class="i" viewBox="0 0 24 24"><path d="M18 6l-8 6 8 6zM6 6v12"/></svg></button>
+      <button id="play" class="ic" aria-label="Lire"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="ic" id="next" aria-label="Phrase suivante"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></svg></button>
+      <button id="bVoice" aria-label="Choisir la voix">Claire</button>
+    </div>
+  </div>
+</footer>
+
+<style>
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:min(88dvh,820px);padding:20px;box-shadow:0 12px 50px #0006;overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h2{font:700 24px/1.15 var(--ui);margin:0 0 14px;padding-right:48px}
+dialog h3{font:600 16px/1.3 var(--ui);margin:22px 0 8px}
+dialog p{margin:0 0 12px}.soft{color:var(--soft);font-size:15px}
+.x{position:absolute;right:12px;top:12px}
+textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:12px;font-size:17px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row>button{flex:1 1 auto}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.pick button[aria-pressed=true]{background:var(--gray);box-shadow:inset 0 0 0 2px var(--ink)}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:4px;align-items:center;border-top:1px solid var(--line)}
+li .open{flex:1;background:none;text-align:left;padding:10px 0;line-height:1.3;overflow-wrap:anywhere}li small{display:block;color:var(--soft);font-weight:500;font-size:14px}
+label.r{display:block;font-weight:600;margin-top:18px}input[type=range]{width:100%;height:44px;accent-color:var(--ink)}
+progress{width:100%;height:12px;accent-color:var(--barrel)}
+#err{position:fixed;left:16px;right:16px;top:70px;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);border-radius:12px;padding:14px 16px;z-index:9}
+</style>
+<div id="err" role="alert" hidden></div>
+
+<dialog id="dNew"><button class="ic x" data-x aria-label="Fermer">✕</button>
+  <h2>Que veux-tu écouter ?</h2>
+  <textarea id="paste" rows="7" placeholder="Colle ou écris ton texte ici"></textarea>
+  <div class="row"><button class="main" id="bRead">Lire ce texte</button><button id="bFile">Importer un fichier</button></div>
+  <p class="soft" style="margin-top:14px">PDF (même scanné), Word .docx, OpenDocument, EPUB, PowerPoint, Excel, RTF, page web, Markdown et texte brut. Tout reste sur ton appareil.</p>
+  <input type="file" id="file" hidden accept=".pdf,.docx,.odt,.odp,.epub,.pptx,.xlsx,.rtf,.html,.htm,.md,.txt,.csv,.srt,.vtt,.json,.xml,.log,.tex,text/*">
+</dialog>
+
+<dialog id="dLib"><button class="ic x" data-x aria-label="Fermer">✕</button><h2>Mes textes</h2><ul id="list"></ul></dialog>
+
+<dialog id="dVoice"><button class="ic x" data-x aria-label="Fermer">✕</button><h2>La voix</h2>
+  <div id="install">
+    <p>La voix neuronale se télécharge une seule fois (environ 200 Mo, de préférence en Wi-Fi). Elle fonctionne ensuite sur ton appareil, sans abonnement et sans le TTS du téléphone.</p>
+    <button class="main" id="bInst" style="width:100%">Télécharger la voix</button>
+    <div id="dl" hidden><progress id="bar" max="1" value="0"></progress><p class="soft" id="dlt"></p></div>
+  </div>
+  <h3>Voix féminines</h3><div class="pick" id="vf"></div>
+  <h3>Voix masculines</h3><div class="pick" id="vm"></div>
+  <h3>Secours</h3><div class="pick" id="vs"></div>
+  <p class="soft" style="margin-top:8px">La voix du téléphone démarre sans téléchargement, mais c'est elle qui peut buguer.</p>
+</dialog>
+
+<dialog id="dSet"><button class="ic x" data-x aria-label="Fermer">✕</button><h2>Réglages</h2>
+  <label class="r" for="rRate">Vitesse : <span id="oRate"></span></label><input type="range" id="rRate" min="0.7" max="2" step="0.05">
+  <label class="r" for="rSize">Taille du texte</label><input type="range" id="rSize" min="15" max="34" step="1">
+  <h3>Arrêt automatique</h3><div class="pick" id="sleep"></div>
+  <label class="r" for="dict">Prononciations</label>
+  <p class="soft">Une par ligne, par exemple : IDE = i dé eu</p>
+  <textarea id="dict" rows="4" placeholder="sigle = comme ça se dit"></textarea>
+</dialog>
+<audio id="au" preload="auto" hidden></audio>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const CDN=['https://cdn.jsdelivr.net/npm/','https://unpkg.com/'];
+const VOICES=['Claire','Jeanne','Louise','Inès','Margot','Hugo','Antoine','Marc','Simon','Paul'];
+const V='@3sln/donki-lle-voice-multi',R='@3sln/donki-lle@0.2.2/vendor/sherpa/';
+const seq=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>`${p}@0.1.1/c/${String(a+i).padStart(3,'0')}.js`);
+// Modèle Supertonic 3 (Supertone), moteur sherpa-onnx : fichiers et morceaux
+const FILES={'duration_predictor.onnx':seq(V,0,0),'text_encoder.onnx':seq(V,1,4),'vector_estimator.onnx':[...seq(V,5,7),...seq(V+'-2',0,5)],'vocoder.onnx':[...seq(V+'-2',6,7),...seq(V+'-3',0,0)],'tts.json':seq(V+'-3',1,1),'unicode_indexer.bin':seq(V+'-3',2,2),'voice.bin':seq(V+'-3',3,3)};
+const SIZES={'duration_predictor.onnx':3700147,'text_encoder.onnx':36416150,'vector_estimator.onnx':78400833,'vocoder.onnx':25991073,'tts.json':8253,'unicode_indexer.bin':262144,'voice.bin':517168};
+
+/* ---------- mémoire de l'appareil ---------- */
+const mem=new Map();
+const dbp=new Promise(r=>{setTimeout(()=>r(null),3000);try{const q=indexedDB.open('graphite',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const tx=async(m,f)=>{const d=await dbp;if(!d)return;return new Promise(r=>{try{const t=d.transaction('k',m),q=f(t.objectStore('k'));t.oncomplete=()=>r(m==='readonly'?q.result:true);t.onerror=t.onabort=()=>r()}catch{r()}})};
+const get=async k=>mem.has(k)?mem.get(k):tx('readonly',s=>s.get(k));
+const put=async(k,v)=>{if(!await tx('readwrite',s=>s.put(v,k)))mem.set(k,v)};
+const del=k=>{mem.delete(k);return tx('readwrite',s=>s.delete(k))};
+
+let toastT;const toast=(m,ms=6000)=>{$('err').textContent=m;$('err').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('err').hidden=true,ms)};
+const status=t=>$('state').textContent=t;
+
+/* ---------- français écrit vers français parlé ---------- */
+const U='zéro un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize dix-sept dix-huit dix-neuf'.split(' '),D=['','','vingt','trente','quarante','cinquante','soixante','soixante','quatre-vingt','quatre-vingt'];
+function words(n){
+  if(n<20)return U[n];
+  if(n<100){const d=n/10|0,u=n%10;if(d===7||d===9)return D[d]+(n===71?' et ':'-')+U[10+u];return u===0?D[d]+(d===8?'s':''):D[d]+(u===1&&d<8?' et un':'-'+U[u])}
+  if(n<1000){const c=n/100|0,r=n%100;return(c>1?U[c]+' ':'')+'cent'+(c>1&&!r?'s':'')+(r?' '+words(r):'')}
+  for(const[v,w]of[[1e9,'milliard'],[1e6,'million'],[1e3,'mille']])if(n>=v){const q=Math.floor(n/v),r=n%v;return(v===1e3?(q>1?words(q).replace(/(cent|vingt)s$/,'$1')+' ':'')+w:words(q)+' '+w+(q>1?'s':''))+(r?' '+words(r):'')}
+}
+const ord=n=>{if(n===1)return'premier';const w=words(n);return(w.endsWith('cinq')?w+'u':w.endsWith('neuf')?w.slice(0,-1)+'v':w.replace(/(e|(?<=vingt|cent)s)$/,''))+'ième'};
+const roman=s=>{const v={I:1,V:5,X:10,L:50,C:100};let t=0;for(let i=0;i<s.length;i++)t+=v[s[i]]<(v[s[i+1]]||0)?-v[s[i]]:v[s[i]];return t};
+const MONTH=['','janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const LET={A:'a',B:'bé',C:'cé',D:'dé',E:'eu',F:'effe',G:'gé',H:'ache',I:'i',J:'ji',K:'ka',L:'elle',M:'emme',N:'enne',O:'o',P:'pé',Q:'ku',R:'erre',S:'esse',T:'té',U:'u',V:'vé',W:'double vé',X:'ixe',Y:'i grec',Z:'zède'};
+const ABBR={'M.':'Monsieur','MM.':'Messieurs','Mme':'Madame','Mmes':'Mesdames','Mlle':'Mademoiselle','Dr':'Docteur','Pr':'Professeur','Me':'Maître','St':'Saint','Ste':'Sainte','etc.':'et cétéra','cf.':'voir','Cf.':'Voir','art.':'article','Art.':'Article','p.':'page','pp.':'pages','env.':'environ','av.':'avenue','bd':'boulevard','tél.':'téléphone','Tél.':'Téléphone','n°':'numéro','N°':'Numéro','ex.':'exemple','vol.':'volume','chap.':'chapitre','éd.':'édition'};
+const UNIT={'€':'euros','k€':'kilo-euros','M€':'millions d\'euros','$':'dollars','£':'livres','%':'pour cent','‰':'pour mille','km/h':'kilomètres heure','km':'kilomètres','m²':'mètres carrés','m³':'mètres cubes','cm':'centimètres','mm':'millimètres','m':'mètres','kg':'kilos','mg':'milligrammes','g':'grammes','cl':'centilitres','ml':'millilitres','mL':'millilitres','l':'litres','L':'litres','°C':'degrés','°':'degrés','min':'minutes','s':'secondes','Go':'gigaoctets','Mo':'mégaoctets','ha':'hectares','kWh':'kilowattheures'};
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const L='(?<![\\p{L}\\p{N}])',E='(?![\\p{L}\\p{N}])';
+const unitRe=new RegExp(`(\\d)\\s?(${Object.keys(UNIT).sort((a,b)=>b.length-a.length).map(esc).join('|')})${E}`,'gu');
+const abbrRe=new RegExp(`${L}(${Object.keys(ABBR).sort((a,b)=>b.length-a.length).map(esc).join('|')})(?=[\\s\\d]|$)`,'gu');
+let dictRules=[];
+function setDict(t){dictRules=t.split('\n').map(l=>l.split('=').map(s=>s.trim())).filter(p=>p[0]&&p[1]).map(([a,b])=>[new RegExp(L+esc(a)+E,'gu'),b])}
+function spoken(t){
+  t=t.normalize('NFC').replace(/[\u00a0\u202f\u2009]/g,' ').replace(/[’‘]/g,"'").replace(/\u00ad|\u200b|\ufeff/g,'');
+  for(const[r,b]of dictRules)t=t.replace(r,()=>b);
+  t=t.replace(/https?:\/\/(?:www\.)?([^\s/]+)\S*/g,(_,h)=>'lien vers '+h.replace(/\./g,' point ')).replace(/([\w.-]+)@([\w.-]+\w)/g,(_,a,b)=>(a+' arobase '+b).replace(/\./g,' point '))
+   .replace(/\[(\d+)\]/g,'').replace(/[*_~#|<>\[\]{}\\^]+/g,' ').replace(/[«»“”„"]/g,' ').replace(/\s*[—–]\s*/g,', ').replace(/\s-\s/g,', ').replace(/^[\s,•·▪●◦‣-]+/,'').replace(/[•·▪●◦]/g,', ').replace(/\s*&\s*/g,' et ').replace(/\.{3,}|…/g,'…').replace(/([!?])[!?]+/g,'$1')
+   .replace(/\b0\d(?:[ .-]?\d\d){4}\b/g,m=>m.replace(/\D/g,'').match(/../g).map(p=>p[0]==='0'?'zéro '+U[+p[1]]:words(+p)).join(', '))
+   .replace(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g,(m,d,mo,y)=>MONTH[+mo]?`${+d===1?'premier':words(+d)} ${MONTH[+mo]} ${words(+y)}`:m)
+   .replace(/\b(\d{1,2})\s?[hH]\s?(\d{2})?(?![\p{L}\d])/gu,(m,h,mi)=>+h>24?m:`${+h===1?'une':+h===21?'vingt et une':words(+h)} heure${+h>1?'s':''}${+mi?' '+words(+mi):''}`)
+   .replace(/(?<![\p{L}'])([IVX][IVXLC]*)(?:e|ème|ᵉ)(?=\s|[,.;:)]|$)/gu,(_,r)=>ord(roman(r)))
+   .replace(/\b1(?:er|ᵉʳ)\b/g,'premier').replace(/\b1(?:re|ère)(?!\p{L})/gu,'première').replace(/\b(\d+)(?:e|è|ème|ième|ᵉ)s?(?![\p{L}])/gu,(_,n)=>ord(+n))
+   .replace(/(\d),(\d\d)\s?€/g,(_,a,c)=>a+' euros '+(+c||'')).replace(/(\d)[ .](?=\d{3}(?!\d))/g,'$1')
+   .replace(abbrRe,(_,a)=>ABBR[a]).replace(unitRe,(_,n,u)=>n+' '+UNIT[u])
+   .replace(/(\d)[ .](?=\d{3}(?!\d))/g,'$1')
+   .replace(/(\d+)\s?[-/]\s?(?=\d)/g,'$1 ')
+   .replace(/(^|\s)-(?=\d)/g,'$1moins ').replace(/\+/g,' plus ').replace(/=/g,' égale ').replace(/%/g,' pour cent')
+   .replace(/(\d+),(0*)(\d*)/g,(m,a,z,b)=>z||b?`${a} virgule ${'zéro '.repeat(z.length)}${b}`:m)
+   .replace(/\d+/g,n=>n.length>12?[...n].map(c=>U[+c]).join(' '):' '+words(+n)+' ')
+   .replace(/(?<!\p{L})[A-ZÉ]{2,6}(?!\p{L})/gu,w=>/[AEIOUYÉ]/.test(w)&&w.length>3||/[AEIOUÉ]/.test(w)&&/^[^AEIOUÉ]+[AEIOUÉ][^AEIOUÉ]*$/.test(w)?w:[...w].map(c=>LET[c]||c).join(' '))
+   .replace(/[()]/g,', ').replace(/\s+([,.…])/g,'$1').replace(/,\s*(?=[,.;:!?…])/g,'').replace(/\s+/g,' ').replace(/^[\s,;:.]+/,'').trim();
+  if(t&&!/[.!?…;:,]$/.test(t))t+='.';
+  return /[\p{L}\p{N}]/u.test(t)?t:'';
+}
+const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('fr',{granularity:'sentence'}):null;
+const cutRe=/(?:^|[\s(«"'’])(?:M|MM|Mme|Mlle|Dr|Pr|Me|St|cf|Cf|art|Art|p|pp|env|av|n|vol|chap|éd|ex|tél|Tél|[A-ZÉ])\.\s*$/u;
+function sentences(t){
+  const a=seg?[...seg.segment(t)].map(x=>x.segment):t.match(/[^.!?…]+[.!?…]*["»”)]*\s*/g)||[t],o=[];
+  for(let s of a){const l=o.length-1,q=s.match(/^[»”)\s]+/);if(q&&l>=0){o[l]+=q[0];s=s.slice(q[0].length);if(!s)continue}if(l>=0&&(cutRe.test(o[l])||!/\p{L}/u.test(o[l])||!/[\p{L}\p{N}]/u.test(s)||/^\p{Ll}/u.test(s)&&!/[.!?…]["»”)\s]*$/.test(o[l])))o[l]+=s;else o.push(s)}
+  return o;
+}
+function parts(t,max){ // coupe une phrase longue sur sa ponctuation
+  const o=[];while(t.length>max){let c=-1;for(const r of[/[;:]\s/g,/,\s/g,/\s(?:et|ou|mais|car|donc|qui|que|dont|pour|avec|dans)\s/g,/\s/g]){let m;while((m=r.exec(t))&&m.index<max)if(m.index>max*.3)c=m.index+(/[;:,]/.test(m[0])?1:0);if(c>0)break}if(c<=0)c=max;o.push(t.slice(0,c).trim());t=t.slice(c).trim()}
+  if(t)o.push(t);return o;
+}
+
+/* ---------- lecture de tous les formats ---------- */
+const libs={};const lib=(p,g)=>libs[p]??=new Promise((ok,no)=>{let i=0;const go=()=>{const s=document.createElement('script');s.src=CDN[i]+p;s.onload=()=>ok(window[g]);s.onerror=()=>++i<CDN.length?go():(delete libs[p],no(Error('Bibliothèque de lecture injoignable. Vérifie la connexion.')));document.head.append(s)};go()});
+const P=(t,h=0)=>({t:t.replace(/\s+/g,' ').trim(),h});
+function fromText(s){return s.replace(/\r\n?/g,'\n').split(/\n+/).map(l=>P(l)).filter(b=>b.t)}
+function fromPasted(s){ // recolle les lignes coupées à la copie
+  const l=s.replace(/\r\n?/g,'\n').split('\n'),long=l.filter(x=>x.trim().length>45);
+  const wrapped=long.length>4&&long.filter(x=>!/[.!?:;…»"]\s*$/.test(x)).length>long.length*.5;
+  return wrapped?s.replace(/\r\n?/g,'\n').split(/\n\s*\n/).map(p=>P(p.replace(/(\p{L})-\n(\p{Ll})/gu,'$1$2'))).filter(b=>b.t):fromText(s)}
+function fromMd(s){return s.replace(/\r\n?/g,'\n').replace(/^---\n[\s\S]*?\n---\n/,'').replace(/```[\s\S]*?```/g,'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').split(/\n(?=\s*(?:[-*+]|\d+\.|#+|>)\s)|\n\s*\n/).map(b=>{const h=/^\s*#+\s/.test(b);return P(b.replace(/^\s*(#+|[-*+>])\s+/,'').replace(/(\*\*|__|`|~~)/g,'').replace(/\*(\S[^*]*)\*/g,'$1'),h?1:0)}).filter(b=>b.t&&!/^[-=|:\s]+$/.test(b.t))}
+function fromHtml(s,type='text/html'){
+  const d=new DOMParser().parseFromString(s,type),o=[];d.querySelectorAll('script,style,noscript,nav,svg,template,head').forEach(e=>e.remove());
+  const B=/^(p|div|li|h[1-6]|section|article|main|header|footer|aside|blockquote|tr|table|ul|ol|dl|dt|dd|pre|figure|figcaption|body|tbody|thead|form|hr)$/i;let cur='';
+  const flush=h=>{const b=P(cur,h);if(b.t)o.push(b);cur=''};
+  const walk=(n,h)=>{for(const c of n.childNodes){if(c.nodeType===3)cur+=c.data;else if(c.nodeType===1){const t=c.localName;if(t==='br'){cur+=' ';continue}if(/^t[dh]$/.test(t)){walk(c,h);cur+=', ';continue}const b=B.test(t),hh=/^h[1-6]$/.test(t)?1:h;if(b)flush(h);walk(c,hh);if(b){if(t==='tr')cur=cur.replace(/,\s*$/,'');flush(hh)}}}};
+  walk(d.body||d.documentElement,0);flush(0);return o}
+function fromRtf(s){let o='',st=[],skip=false,uc=1,m;const cp=new TextDecoder('windows-1252'),re=/\\([a-z]+)(-?\d+)? ?|\\'([0-9a-f]{2})|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n]+)/gi;let drop=0;
+  while(m=re.exec(s)){if(m[5]==='{')st.push([skip,uc]);else if(m[5])[skip,uc]=st.pop()||[false,1];else if(m[4]){if(m[4]==='*')skip=true;else if(!skip)o+=m[4]==='~'?' ':/[\\{}]/.test(m[4])?m[4]:''}
+   else if(m[1]){const w=m[1];if(/^(fonttbl|colortbl|stylesheet|info|pict|header|footer|headerl|headerr|footerl|footerr|themedata|object|listtable|generator)$/.test(w))skip=true;else if(skip)continue;else if(w==='par'||w==='line'||w==='row'||w==='sect')o+='\n';else if(w==='tab'||w==='cell')o+=' ';else if(w==='uc')uc=+m[2];else if(w==='u'){o+=String.fromCharCode((+m[2]+65536)%65536);drop=uc}else o+={rquote:'’',lquote:'‘',ldblquote:'“',rdblquote:'”',emdash:', ',endash:'-',bullet:'•'}[w]||''}
+   else if(m[3]){if(drop)drop--;else if(!skip)o+=cp.decode(new Uint8Array([parseInt(m[3],16)]))}
+   else if(m[6]&&!skip){o+=m[6].slice(drop);drop=0}}
+  return fromText(o)}
+const dec=b=>{const u=new Uint8Array(b);if(u[0]===255&&u[1]===254)return new TextDecoder('utf-16le').decode(b);try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return new TextDecoder('windows-1252').decode(b)}};
+const xml=s=>new DOMParser().parseFromString(s,'application/xml'),tags=(d,n)=>[...d.getElementsByTagNameNS('*',n)];
+const num=s=>+(s.match(/(\d+)\.xml$/)||[])[1];
+let ocr;
+async function getOcr(){return ocr??=(async()=>{const T=await lib('tesseract.js@6.0.1/dist/tesseract.min.js','Tesseract');let data;
+  for(const c of CDN)try{const r=await fetch(c+'@tesseract.js-data/fra@1.0.0/4.0.0_best_int/fra.traineddata.gz');if(r.ok){data=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());break}}catch{}
+  if(!data)try{data=Uint8Array.from(atob((await import('./fra.js')).default),c=>c.charCodeAt(0))}catch{throw Error('La lecture d’un PDF scanné demande une connexion.')}
+  // le lecteur d'images cherche son modèle dans ce petit magasin local
+  await new Promise((ok,no)=>{const q=indexedDB.open('keyval-store');q.onupgradeneeded=()=>q.result.createObjectStore('keyval');q.onerror=()=>no(q.error);q.onsuccess=()=>{const t=q.result.transaction('keyval','readwrite');t.objectStore('keyval').put(data,'./fra.traineddata');t.oncomplete=()=>{q.result.close();ok()};t.onerror=()=>no(t.error)}});
+  return new Promise((ok,no)=>T.createWorker('fra',1,{errorHandler:e=>no(Error(String(e))),workerPath:CDN[0]+'tesseract.js@6.0.1/dist/worker.min.js',corePath:CDN[0]+'tesseract.js-core@6.0.0/tesseract-core-simd-lstm.wasm.js',cacheMethod:'readOnly'}).then(ok,no))})().catch(e=>{ocr=null;throw e})}
+async function readImage(src){const w=await getOcr();return fromPasted2((await w.recognize(src)).data.text)}
+const fromPasted2=s=>s.split(/\n\s*\n/).map(p=>P(p.replace(/(\p{L})-\n(\p{Ll})/gu,'$1$2'))).filter(b=>/\p{L}/u.test(b.t));
+async function fromPdf(buf){
+  const J=await lib('pdfjs-dist@3.11.174/legacy/build/pdf.min.js','pdfjsLib');J.GlobalWorkerOptions.workerSrc=CDN[0]+'pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js';
+  const d=await J.getDocument({data:buf,isEvalSupported:false}).promise,pages=[];
+  for(let n=1;n<=d.numPages;n++){toast(`Lecture du PDF : page ${n} sur ${d.numPages}`,60000);const pg=await d.getPage(n),c=await pg.getTextContent();
+    const lines=[];let l=null;
+    for(const i of c.items){const y=i.transform[5],x=i.transform[4],z=Math.hypot(i.transform[2],i.transform[3])||10;if(!i.str&&!i.hasEOL)continue;
+      if(!l||Math.abs(l.y-y)>z*.5||x<l.x1-z*3){if(!i.str.trim())continue;l={y,z,t:'',x1:x,x0:x};lines.push(l)}
+      if(i.str.trim()&&x-l.x1>z*.18&&!/\s$/.test(l.t))l.t+=' ';l.t+=i.str;if(i.str.trim())l.x1=x+i.width}
+    if(lines.reduce((s,k)=>s+k.t.trim().length,0)<20){const ops=await pg.getOperatorList();if(ops.fnArray.length>2){toast(`Page ${n} scannée : reconnaissance du texte…`,90000);const v=pg.getViewport({scale:2}),cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;pages.push({ocr:await readImage(cv)});continue}}
+    pages.push({lines:lines.filter(k=>k.t.trim())})}
+  const key=t=>t.replace(/\d+/g,'#').trim(),cnt={};
+  for(const p of pages)if(p.lines)for(const k of new Set([...p.lines.slice(0,2),...p.lines.slice(-2)].map(k=>key(k.t))))cnt[k]=(cnt[k]||0)+1;
+  const all=pages.flatMap(p=>p.lines||[]),zs={};for(const k of all)zs[Math.round(k.z*2)/2]=(zs[Math.round(k.z*2)/2]||0)+k.t.length;const body=+Object.entries(zs).sort((a,b)=>b[1]-a[1])[0]?.[0]||10;
+  const o=[];let cur=null;
+  for(const p of pages){if(p.ocr){o.push(...p.ocr);cur=null;continue}
+    const k=p.lines.filter((q,i,a)=>q.z>body*1.18||!((i<2||i>=a.length-2)&&(/^[\s\-–]*(page\s*)?\d+(\s*(\/|sur)\s*\d+)?[\s\-–]*$/i.test(q.t)||pages.length>2&&cnt[key(q.t)]>=Math.max(3,pages.length*.4))));
+    const gaps=k.slice(1).map((q,i)=>k[i].y-q.y).filter(g=>g>0).sort((a,b)=>a-b),gap=gaps[gaps.length*.4|0]||14;const right=Math.max(...k.map(q=>q.x1));
+    k.forEach((q,i)=>{const h=q.z>body*1.18&&q.t.length<140?1:0,pr=k[i-1],dy=pr?pr.y-q.y:0;
+      const brk=!cur||cur.h!==h||/^\s*([•▪●◦‣–-]|\d+[.)])\s/.test(q.t)||(pr?dy>gap*1.45||dy<-5&&/[.!?:]\s*$/.test(cur.t)||/[.!?:»]\s*$/.test(cur.t)&&(pr.x1<right-q.z*5||q.x0>pr.x0+q.z*.9):/[.!?:»]\s*$/.test(cur.t));
+      if(brk){cur={t:q.t,h};o.push(cur)}else cur.t=/\p{L}-$/u.test(cur.t.trim())&&/^\p{Ll}/u.test(q.t.trim())?cur.t.trim().slice(0,-1)+q.t.trim():cur.t+' '+q.t})}
+  return o.map(b=>P(b.t,b.h)).filter(b=>b.t)}
+async function fromZip(buf,ext){
+  const Z=await(await lib('jszip@3.10.1/dist/jszip.min.js','JSZip')).loadAsync(buf),rd=p=>Z.file(p)?.async('string');
+  if(ext==='odt'||ext==='odp'){const o=[];for(const e of xml(await rd('content.xml')).getElementsByTagName('*'))if((e.localName==='p'||e.localName==='h')&&e.prefix==='text')o.push(P(e.textContent,e.localName==='h'?1:0));return o.filter(b=>b.t)}
+  if(ext==='pptx'){const o=[];for(const f of Object.keys(Z.files).filter(f=>/^ppt\/slides\/slide\d+\.xml$/.test(f)).sort((a,b)=>num(a)-num(b))){const d=xml(await rd(f));for(const s of tags(d,'sp')){const ti=tags(s,'ph').some(p=>/title/i.test(p.getAttribute('type')||''));for(const p of tags(s,'p'))o.push(P(tags(p,'t').map(t=>t.textContent).join(''),ti?1:0))}}return o.filter(b=>b.t)}
+  if(ext==='xlsx'){const ss=Z.file('xl/sharedStrings.xml')?tags(xml(await rd('xl/sharedStrings.xml')),'si').map(s=>tags(s,'t').map(t=>t.textContent).join('')):[],o=[];for(const f of Object.keys(Z.files).filter(f=>/^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort((a,b)=>num(a)-num(b)))for(const r of tags(xml(await rd(f)),'row'))o.push(P(tags(r,'c').map(c=>{const v=tags(c,'v')[0]?.textContent;return c.getAttribute('t')==='s'?ss[+v]:c.getAttribute('t')==='inlineStr'?c.textContent:v?.replace('.',',')}).filter(Boolean).join(', ')));return o.filter(b=>b.t)}
+  if(ext==='epub'){const op=tags(xml(await rd('META-INF/container.xml')),'rootfile')[0].getAttribute('full-path'),d=xml(await rd(op)),dir=op.includes('/')?op.replace(/[^/]*$/,''):'',it={};for(const i of tags(d,'item'))it[i.getAttribute('id')]=i.getAttribute('href');const o=[];
+    for(const r of tags(d,'itemref')){const p=new URL(it[r.getAttribute('idref')],'http://x/'+dir).pathname.slice(1),h=await rd(decodeURIComponent(p));if(h)o.push(...fromHtml(h.replace(/<title[^>]*\/>/i,'').replace(/^\s*<\?xml[^>]*\?>/,'')))}return o}
+}
+async function readFile(f){
+  const ext=(f.name.match(/\.([^.]+)$/)||[,''])[1].toLowerCase(),b=await f.arrayBuffer(),u=new Uint8Array(b.slice(0,5)),sig=String.fromCharCode(...u);
+  if(sig==='%PDF-')return fromPdf(b);
+  if(f.type.startsWith('image/'))throw Error('Les photos ne sont pas prises en charge.');
+  if(ext==='doc'||ext==='ppt'||ext==='xls')throw Error('Ancien format Office : réenregistre le fichier en .'+ext+'x, puis réessaie.');
+  if(ext==='docx')return fromHtml((await(await lib('mammoth@1.8.0/mammoth.browser.min.js','mammoth')).convertToHtml({arrayBuffer:b})).value);
+  if(/^(odt|odp|epub|pptx|xlsx)$/.test(ext))return fromZip(b,ext);
+  const s=dec(b);if(sig==='{\\rtf')return fromRtf(s);
+  if(/^x?html?$/.test(ext))return fromHtml(s);if(ext==='md'||ext==='markdown')return fromMd(s);
+  if(ext==='srt'||ext==='vtt')return[P(s.replace(/^WEBVTT.*$/m,'').replace(/^\d+\s*$/gm,'').replace(/^.*-->.*$/gm,'').replace(/<[^>]+>/g,''))];
+  if(ext==='csv')return fromText(s.replace(/[;\t]/g,', '));if(ext==='xml')return fromHtml(s,'application/xml');
+  if(s.slice(0,2000).includes('\0'))throw Error('Ce format ne contient pas de texte lisible.');
+  return fromPasted(s)}
+
+/* ---------- moteur neuronal ---------- */
+const worker=src=>new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})),{type:'module'});
+const fetcherSrc=`const CDN=${JSON.stringify(CDN)};const imp=async p=>{let e;for(let k=0;k<4;k++)try{return(await import(CDN[k%2]+p+(k>1?'?r='+k:''))).default}catch(x){e=x;await new Promise(r=>setTimeout(r,800))}throw e};
+onmessage=async({data:{name,parts,size}})=>{try{const out=new Uint8Array(size);let o=0;for(const p of parts){const b=atob(await imp(p));for(let i=0;i<b.length;i++)out[o+i]=b.charCodeAt(i);o+=b.length;postMessage({n:b.length})}if(o!==size)throw Error('taille inattendue');postMessage({done:name,buf:out.buffer},[out.buffer])}catch(e){postMessage({error:String(e&&e.message||e)})}}`;
+const synthSrc=`const CDN=${JSON.stringify(CDN)};const imp=async p=>{let e;for(const c of CDN)try{return await import(c+p)}catch(x){e=x}throw e};let tts;
+onmessage=async({data:d})=>{try{if(d.files){const[rt,api]=await Promise.all([imp('${R}runtime.js'),imp('${R}api.js')]);const M=await rt.default({print(){},printErr(){}});M.FS.mkdirTree('/m');for(const n in d.files){M.FS.writeFile('/m/'+n,new Uint8Array(d.files[n]));d.files[n]=null}
+const m=n=>'/m/'+n;tts=api.createOfflineTts(M,{offlineTtsModelConfig:{numThreads:1,debug:0,provider:'cpu',offlineTtsSupertonicModelConfig:{durationPredictor:m('duration_predictor.onnx'),textEncoder:m('text_encoder.onnx'),vectorEstimator:m('vector_estimator.onnx'),vocoder:m('vocoder.onnx'),ttsJson:m('tts.json'),unicodeIndexer:m('unicode_indexer.bin'),voiceStyle:m('voice.bin')}},ruleFsts:'',ruleFars:'',maxNumSentences:1});for(const n in d.files)try{M.FS.unlink(m(n))}catch{}postMessage({ready:1});return}
+const t0=performance.now(),a=tts.generateWithConfig(d.text,{sid:d.sid,speed:1,numSteps:d.steps,extra:{lang:'fr'}}),s=a.samples,sr=a.sampleRate;if(!s||!s.length)throw Error('vide');
+let i0=0,i1=s.length-1;while(i0<i1&&Math.abs(s[i0])<.004)i0++;while(i1>i0&&Math.abs(s[i1])<.004)i1--;i0=Math.max(0,i0-sr*.03|0);i1=Math.min(s.length,i1+sr*.08|0);
+const n=i1-i0,pad=d.gap*sr|0,w=new DataView(new ArrayBuffer(44+(n+pad)*2)),S=(o,t)=>{for(let i=0;i<4;i++)w.setUint8(o+i,t.charCodeAt(i))};S(0,'RIFF');w.setUint32(4,36+(n+pad)*2,true);S(8,'WAVE');S(12,'fmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,sr,true);w.setUint32(28,sr*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);S(36,'data');w.setUint32(40,(n+pad)*2,true);
+for(let i=0;i<n;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,s[i0+i]))*32767,true);
+postMessage({id:d.id,wav:w.buffer,dur:(n+pad)/sr,ms:performance.now()-t0},[w.buffer])}catch(e){postMessage({id:d.id,error:String(e&&e.message||e)})}}`;
+let engines=[],loading=null,installed=false,speedK=0; // speedK : secondes de calcul par seconde de son et par étape
+const names=Object.keys(FILES),total=Object.values(SIZES).reduce((a,b)=>a+b);
+async function install(){
+  let done=0;const show=()=>{$('bar').value=done/total*.92;$('dlt').textContent=`Téléchargement : ${Math.round(done/total*100)} %`;status(`Voix : ${Math.round(done/total*100)} %`)};
+  const todo=[];for(const n of names){const b=await get('v:'+n);if(b)done+=SIZES[n];else todo.push(n)}show();
+  todo.sort((a,b)=>SIZES[b]-SIZES[a]);
+  await Promise.all([0,1,2].map(async()=>{while(todo.length){const n=todo.shift();await new Promise((ok,no)=>{const w=worker(fetcherSrc),end=f=>{w.terminate();f()};w.onerror=e=>end(()=>no(Error(e.message||'téléchargement interrompu')));w.onmessage=async({data:d})=>{if(d.n){done+=d.n;show()}else if(d.error)end(()=>no(Error(d.error)));else{await put('v:'+n,d.buf);end(ok)}};w.postMessage({name:n,parts:FILES[n],size:SIZES[n]})})}}));
+  navigator.storage?.persist?.().catch(()=>{});
+}
+async function startEngine(){
+  const files={};for(const n of names)files[n]=await get('v:'+n);
+  const w=worker(synthSrc),e={w,job:null};
+  await new Promise((ok,no)=>{w.onerror=x=>{w.terminate();no(Error(x.message||'moteur arrêté'))};w.onmessage=({data:d})=>d.ready?ok():(w.terminate(),no(Error(d.error)));w.postMessage({files},mem.size?[]:names.map(n=>files[n]))});
+  w.onmessage=({data:d})=>onWav(e,d);w.onerror=()=>{engines=engines.filter(x=>x!==e);if(e.job)jobs.delete(e.job.key);pump()};
+  engines.push(e);return e}
+function ensureVoice(){
+  if(engines.length)return Promise.resolve();
+  return loading??=(async()=>{$('bInst').hidden=true;$('dl').hidden=false;
+    try{await install();$('dlt').textContent='Préparation de la voix…';status('Préparation de la voix…');$('bar').value=.95;await startEngine();installed=true;$('install').hidden=true;status('');
+      // un second moteur, en parallèle, si l'appareil le permet
+      if((navigator.deviceMemory||4)>=6&&(navigator.hardwareConcurrency||2)>=6)startEngine().then(pump,()=>{});
+    }catch(e){$('bInst').hidden=false;$('bInst').textContent='Réessayer';$('dl').hidden=true;status('');toast('La voix n’a pas pu être chargée ('+e.message+'). Ce qui est déjà téléchargé est conservé.',9000);throw e}
+    finally{loading=null}})()}
+
+/* ---------- document et phrases ---------- */
+let S={sid:0,phone:false,rate:1,size:20,dict:''},docs=[],doc=null,sents=[],units=[],cur=0,playing=false,waiting=false,follow=true,run=0,gen=0;
+const cache=new Map(),jobs=new Map(),bad=new Set();
+const saveS=()=>put('settings',{...S});
+let saveT;const savePos=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{if(doc){doc.pos=units[cur]?.s||0;put('docs',docs)}},400)};
+function buildUnits(){gen++;const at=units[cur]?.s||0;units=[];sents.forEach((s,i)=>{const ps=parts(spoken(s.t),170);ps.forEach((t,k)=>units.push({s:i,t,gap:k<ps.length-1?.06:s.end?(s.h?.7:.5):.22}))});cur=Math.max(0,units.findIndex(u=>u.s>=at));cache.forEach(c=>URL.revokeObjectURL(c.url));cache.clear();bad.clear()}
+async function openDoc(d,blocks){
+  stop();doc=d;blocks??=await get('doc:'+d.id)||[];sents=[];const root=document.createDocumentFragment();
+  for(const b of blocks){const p=document.createElement(b.h?'h2':'p');const ss=sentences(b.t);ss.forEach((t,k)=>{const e=document.createElement('span');e.className='s';e.dataset.i=sents.length;e.textContent=t.trim();p.append(e,' ');sents.push({t,h:b.h,end:k===ss.length-1,e})});root.append(p)}
+  $('text').replaceChildren(root);$('title').textContent=d.title;units=[];cur=0;buildUnits();cur=Math.max(0,units.findIndex(u=>u.s>=(d.pos||0)));
+  $('seek').max=Math.max(1,units.length-1);follow=true;$('page').scrollTop=0;mark(d.pos>0);pump()}
+async function addDoc(title,blocks){
+  if(!blocks.some(b=>/\p{L}/u.test(b.t)))throw Error('Aucun texte trouvé.');
+  const d={id:Date.now().toString(36),title,pos:0,n:blocks.reduce((a,b)=>a+b.t.length,0),at:Date.now()};docs.unshift(d);await put('doc:'+d.id,blocks);await put('docs',docs);await openDoc(d,blocks)}
+let lit=null;
+function mark(scroll=true){
+  const u=units[cur];if(lit)lit.classList.remove('on');lit=u?sents[u.s].e:null;if(lit)lit.classList.add('on');
+  const p=units.length>1?cur/(units.length-1):0;$('pen').style.setProperty('--p',p);$('seek').value=cur;$('seek').setAttribute('aria-valuetext',`${Math.round(p*100)} %`);
+  const left=units.slice(cur).reduce((a,x)=>a+x.t.length,0)/15/S.rate/60;$('where').textContent=units.length?(left<1?'moins d’une minute':left<60?`${Math.round(left)} min restantes`:`${left/60|0} h ${String(Math.round(left%60)).padStart(2,'0')} restantes`):'';
+  if(scroll&&follow&&lit){const r=lit.getBoundingClientRect(),q=$('page').getBoundingClientRect();if(r.top<q.top+40||r.bottom>q.bottom-q.height*.3){auto=Date.now();$('page').scrollBy({top:r.top-q.top-q.height*.25,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
+  if('mediaSession'in navigator&&doc)try{navigator.mediaSession.metadata=new MediaMetadata({title:doc.title,artist:'Graphite, voix '+voiceName()})}catch{}}
+let auto=0;for(const ev of['wheel','touchmove'])$('page').addEventListener(ev,()=>{if(playing){follow=false;$('back').hidden=false}},{passive:true});
+$('back').onclick=()=>{follow=true;$('back').hidden=true;mark()};
+
+/* ---------- préparation d'avance ---------- */
+const key=i=>S.sid+':'+i+':'+gen;
+function lead(){let s=0,i=cur;for(;cache.has(key(i));i++)s+=cache.get(key(i)).dur;return{s:s/S.rate,i}}
+function steps(){ // plus il y a d'avance, plus la voix est soignée
+  const l=lead().s,k=speedK*S.rate/Math.max(1,engines.length);if(!speedK)return 5;const top=l>40?8:l>15?7:l>6?6:5;return Math.max(k*5>1?3:4,Math.min(top,l>40?8:Math.floor(.8/k)))}
+function pump(){
+  if(S.phone||!engines.length||!units.length)return;
+  for(const e of engines){if(e.job)continue;let i=cur,s=0;while(i<units.length&&(cache.has(key(i))||jobs.has(key(i))||bad.has(key(i)))){s+=cache.get(key(i))?.dur||0;i++}
+    if(i>=units.length||s>(playing?150:45)*S.rate)return;
+    e.job={key:key(i),i,steps:steps()};jobs.set(e.job.key,1);e.w.postMessage({id:e.job.key,text:units[i].t,sid:S.sid,steps:e.job.steps,gap:units[i].gap,u:run})}}
+function onWav(e,d){
+  const j=e.job;e.job=null;jobs.delete(d.id);
+  if(j&&d.id===key(j.i)){if(d.error)bad.add(d.id);else{cache.set(d.id,{url:URL.createObjectURL(new Blob([d.wav],{type:'audio/wav'})),dur:d.dur});const k=d.ms/1000/d.dur/(j.steps+1);speedK=speedK?speedK*.7+k*.3:k}}
+  for(const[k,c]of cache){const[s,i]=k.split(':');if(+s!==S.sid||+i<cur-6||+i>cur+400){URL.revokeObjectURL(c.url);cache.delete(k)}}
+  pump();if(waiting)step()}
+
+/* ---------- lecture ---------- */
+const au=$('au');let lock,stalled=false;
+const ICON={play:'M8 5v14l11-7z',pause:'M7 5h4v14H7zM14 5h4v14h-4z'};
+function ui(){$('play').querySelector('path').setAttribute('d',ICON[playing?'pause':'play']);$('play').setAttribute('aria-label',playing?'Pause':'Lire');$('dock').classList.toggle('busy',playing&&waiting);if('mediaSession'in navigator)navigator.mediaSession.playbackState=playing?'playing':'paused';if(!loading)status(playing&&waiting?'La voix prépare la suite…':'')}
+const SIL=(()=>{const b=new Uint8Array(844),w=new DataView(b.buffer);[0x52494646,0,0x57415645,0x666d7420].forEach((v,i)=>w.setUint32(i*4,v));w.setUint32(4,836,true);w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,8000,true);w.setUint32(28,16000,true);w.setUint16(32,2,true);w.setUint16(34,16,true);w.setUint32(36,0x64617461);w.setUint32(40,800,true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))})();
+async function play(){
+  if(!units.length){$('dNew').showModal();return}
+  if(cur>=units.length-1&&au.ended)cur=0;
+  if(!S.phone&&!engines.length&&!loading&&!installed){$('dVoice').showModal();return}
+  playing=true;follow=true;$('back').hidden=true;waiting=true;ui();
+  try{lock=await navigator.wakeLock?.request('screen')}catch{}
+  if(S.phone)return sayPhone();
+  if(au.dataset.k===key(cur)&&au.paused&&!au.ended&&au.currentTime>0){waiting=false;au.play().catch(()=>{});ui();return}
+  au.src=SIL;au.dataset.k='';au.play().catch(()=>{});
+  if(!engines.length)try{await ensureVoice()}catch{stop();return}
+  stalled=false;pump();step()}
+function step(){
+  if(!playing||S.phone)return;const k=key(cur);while(bad.has(key(cur))&&cur<units.length-1)cur++;
+  if(k!==key(cur)){pump();return step()}
+  const c=cache.get(k),l=lead();
+  if(!c||stalled&&l.s<6&&l.i<units.length&&l.i-cur<4){if(bad.has(k))return stop();waiting=true;ui();pump();return}
+  waiting=false;stalled=false;au.dataset.k=k;au.src=c.url;au.playbackRate=au.defaultPlaybackRate=S.rate;au.preservesPitch=true;au.play().catch(e=>{if(e.name==='NotAllowedError'){pause();toast('Appuie sur lecture pour lancer le son.')}});mark();savePos();ui();pump()}
+au.onended=()=>{if(!playing||!au.dataset.k)return;advance()};
+au.onerror=()=>{if(playing&&au.dataset.k){cache.delete(au.dataset.k);waiting=true;pump();step()}};
+function advance(){if(sleepAt&&Date.now()>sleepAt){setSleep(0);cur=Math.min(cur+1,units.length-1);mark();return pause()}
+  if(cur>=units.length-1){pause();cur=0;au.dataset.k='';mark(false);savePos();status('Lecture terminée');return}
+  cur++;if(S.phone)return sayPhone();if(!cache.has(key(cur)))stalled=true;step()}
+function pause(){playing=false;waiting=false;au.pause();run++;if('speechSynthesis'in window)speechSynthesis.cancel();lock?.release?.().catch(()=>{});lock=null;ui()}
+function stop(){pause();au.dataset.k=''}
+function goto(i,go=playing){const was=go;au.pause();au.dataset.k='';run++;cur=Math.max(0,Math.min(units.length-1,i));follow=true;$('back').hidden=true;mark();savePos();if(was){if(S.phone||!playing)play();else{waiting=true;pump();step()}}else pump()}
+const jump=d=>{const s=(units[cur]?.s||0)+d;if(d>0){const i=units.findIndex(u=>u.s>=s);if(i>=0)goto(i)}else{let i=cur;while(i>0&&units[i].s>s)i--;while(i>0&&units[i-1].s===units[i].s)i--;goto(i)}};
+
+/* voix du téléphone, avec chien de garde contre ses blocages */
+let utt;const frVoice=()=>{const v=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)),sc=x=>(/natural|neural|enhanced|premium|online/i.test(x.name)?4:0)+(/denise|vivienne|audrey|amelie|amélie|aurelie|aurélie|marie|eloise|google|fra|frc/i.test(x.name)?2:0)+(/fr.FR/i.test(x.lang)?1:0);return v.sort((a,b)=>sc(b)-sc(a))[0]};
+function sayPhone(tries=0){
+  if(!('speechSynthesis'in window)){stop();toast('Pas de voix sur ce téléphone. Choisis une voix neuronale.');return}
+  const me=++run,u=units[cur];mark();savePos();speechSynthesis.cancel();
+  utt=new SpeechSynthesisUtterance(u.t);utt.lang='fr-FR';utt.rate=S.rate;const v=frVoice();if(v)utt.voice=v;
+  let t=setTimeout(retry,4000);function retry(){if(me!==run||!playing)return;if(tries<2)sayPhone(tries+1);else{stop();toast('La voix du téléphone ne répond pas. Choisis une voix neuronale.')}}
+  utt.onstart=()=>{clearTimeout(t);waiting=false;ui();t=setTimeout(retry,u.t.length/8/S.rate*1000+6000)};
+  utt.onend=()=>{clearTimeout(t);if(me===run&&playing)advance()};utt.onerror=()=>{clearTimeout(t);if(me===run&&playing)setTimeout(retry,300)};
+  setTimeout(()=>me===run&&speechSynthesis.speak(utt),60)}
+
+/* ---------- commandes ---------- */
+const voiceName=()=>S.phone?'du téléphone':VOICES[S.sid];
+$('play').onclick=()=>playing?pause():play();$('prev').onclick=()=>jump(-1);$('next').onclick=()=>jump(1);
+$('text').onclick=e=>{const s=e.target.closest('.s');if(!s||String(getSelection()))return;const i=units.findIndex(u=>u.s>=+s.dataset.i);if(i>=0)goto(i,true)};
+$('seek').oninput=e=>goto(+e.target.value);
+if('mediaSession'in navigator)for(const[a,f]of[['play',play],['pause',pause],['previoustrack',()=>jump(-1)],['nexttrack',()=>jump(1)]])try{navigator.mediaSession.setActionHandler(a,f)}catch{}
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&playing)try{lock=await navigator.wakeLock?.request('screen')}catch{}});
+addEventListener('keydown',e=>{if(/^(INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')jump(1);if(e.key==='ArrowLeft')jump(-1)});
+function setRate(r){S.rate=Math.round(r*100)/100;au.playbackRate=au.defaultPlaybackRate=S.rate;const t=String(S.rate).replace('.',',')+'×';$('bRate').textContent=t;$('oRate').textContent=t;$('rRate').value=S.rate;saveS();mark(false)}
+$('bRate').onclick=()=>{const a=[.8,.9,1,1.1,1.25,1.5,1.75,2];setRate(a.find(x=>x>S.rate+.01)||a[0])};$('rRate').oninput=e=>setRate(+e.target.value);
+$('rSize').oninput=e=>{S.size=+e.target.value;document.documentElement.style.setProperty('--fs',S.size+'px');saveS()};
+let dT;$('dict').oninput=e=>{S.dict=e.target.value;saveS();clearTimeout(dT);dT=setTimeout(()=>{setDict(S.dict);const w=playing;if(w)stop();buildUnits();pump()},700)};
+let sleepAt=0;function setSleep(m){sleepAt=m?Date.now()+m*6e4:0;$('sleep').replaceChildren(...[[0,'Jamais'],[15,'15 min'],[30,'30 min'],[60,'1 h']].map(([v,t])=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',v===m);b.onclick=()=>setSleep(v);return b}))}
+function voicesUi(){const mk=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',on);b.onclick=f;return b};
+  const set=(sid,phone)=>{const w=playing;stop();S.sid=sid;S.phone=phone;saveS();voicesUi();mark(false);if(phone||engines.length){play()}else if(w||installed)play();pump()};
+  $('vf').replaceChildren(...VOICES.slice(0,5).map((n,i)=>mk(n,!S.phone&&S.sid===i,()=>set(i,false))));$('vm').replaceChildren(...VOICES.slice(5).map((n,i)=>mk(n,!S.phone&&S.sid===i+5,()=>set(i+5,false))));
+  $('vs').replaceChildren(mk('Voix du téléphone',S.phone,()=>set(S.sid,true)));$('bVoice').textContent=S.phone?'Téléphone':VOICES[S.sid]}
+$('bInst').onclick=()=>{S.phone=false;voicesUi();ensureVoice().then(()=>{$('dVoice').close();toast('La voix est prête. Appuie sur lecture.');pump()},()=>{})};
+$('bVoice').onclick=()=>$('dVoice').showModal();$('bSet').onclick=()=>$('dSet').showModal();
+$('bNew').onclick=()=>{$('dNew').showModal();$('paste').focus()};
+$('bRead').onclick=async()=>{const t=$('paste').value;if(!t.trim())return $('paste').focus();const b=/^#{1,4} |\*\*\S/m.test(t)?fromMd(t):fromPasted(t);try{await addDoc((b[0]?.t||'Texte').slice(0,60),b);$('paste').value='';$('dNew').close();play()}catch(e){toast(e.message)}};
+$('bFile').onclick=()=>$('file').click();
+async function take(f){if(!f)return;$('dNew').close();toast('Ouverture de '+f.name+'…',60000);try{await addDoc(f.name.replace(/\.[^.]+$/,''),await readFile(f));$('err').hidden=true}catch(e){console.error(e);toast('Impossible de lire ce fichier. '+(e.message||''),9000)}}
+$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();take(e.dataTransfer.files[0])});
+$('bLib').onclick=()=>{$('list').replaceChildren(...docs.map(d=>{const li=document.createElement('li'),o=document.createElement('button'),x=document.createElement('button'),s=document.createElement('small');o.className='open';o.textContent=d.title;s.textContent=`${new Date(d.at).toLocaleDateString('fr-FR')}, environ ${Math.max(1,Math.round(d.n/900))} min`;o.append(s);o.onclick=()=>{$('dLib').close();openDoc(d)};x.className='ic';x.textContent='✕';x.setAttribute('aria-label','Supprimer '+d.title);x.onclick=()=>{if(x.dataset.ok!=='1'){x.dataset.ok='1';x.textContent='Sûr ?';x.style.width='auto';return}docs=docs.filter(q=>q!==d);put('docs',docs);del('doc:'+d.id);li.remove();if(d===doc){stop();docs[0]?openDoc(docs[0]):demo()}};li.append(o,x);return li}));if(!docs.length)$('list').textContent='Aucun texte pour l’instant.';$('dLib').showModal()};
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+const demo=()=>openDoc({id:'demo',title:'Graphite',pos:0},[{t:'Bonjour, je lis pour toi',h:1},{t:'Appuie sur le bouton de lecture. La phrase que je prononce se grise, comme passée au crayon, et la page avance toute seule.',h:0},{t:'Touche n’importe quelle phrase pour repartir de là. En bas, le crayon raccourcit à mesure que le texte avance : fais-le glisser pour te déplacer.',h:0},{t:'Je sais lire les dates comme le 14/07/2026, les horaires comme 8h45, les montants comme 1 250,50 € et les ordres comme le XIXe siècle.',h:0},{t:'Pour écouter un document, touche « Nouveau texte », puis colle ton texte ou importe un fichier. Je retiens l’endroit où tu t’arrêtes.',h:0}]);
+
+(async()=>{
+  Object.assign(S,await get('settings')||{});docs=await get('docs')||[];setDict(S.dict);$('dict').value=S.dict;$('rSize').value=S.size;document.documentElement.style.setProperty('--fs',S.size+'px');
+  if(docs[0])await openDoc(docs[0]);else await demo();
+  setRate(S.rate);setSleep(0);voicesUi();
+  installed=(await Promise.all(names.map(n=>tx('readonly',s=>s.getKey('v:'+n))))).every(Boolean);
+  if(installed){$('install').hidden=true;if(!S.phone)ensureVoice().then(pump,()=>{})}
+})();
+}
+</script>
+</body>
+</html>
